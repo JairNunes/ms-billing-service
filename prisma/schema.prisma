@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuoteStatus {
+  Pending
+  Cancelled
+  Approved
+}
+
+enum PaymentStatus {
+  Pending
+  Approved
+  Failed
+  Refunded
+}
+
+/// Orçamento gerado a partir de billing.quote.requested
+model Quote {
+  id             String      @id @default(uuid())
+  serviceOrderId String
+  items          Json
+  amountCents    Int
+  status         QuoteStatus @default(Pending)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  payments       Payment[]
+
+  @@index([serviceOrderId])
+}
+
+/// Pagamento criado no Mercado Pago a partir de billing.payment.requested
+model Payment {
+  id             String        @id @default(uuid())
+  serviceOrderId String
+  quoteId        String
+  quote          Quote         @relation(fields: [quoteId], references: [id])
+  mpPaymentId    String? // id do pagamento/preferência no Mercado Pago
+  amountCents    Int
+  status         PaymentStatus @default(Pending)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([serviceOrderId])
+  @@index([mpPaymentId])
+}
+
+/// Idempotência: guarda cada messageId já processado (comando ou webhook)
+model ProcessedMessage {
+  messageId   String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
