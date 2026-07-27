@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: billing-postgres
+    environment:
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: billing
+      POSTGRES_DB: billing
+    ports:
+      - '5433:5432'
+    volumes:
+      - billing-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U billing']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:3
+    container_name: billing-localstack
+    environment:
+      SERVICES: sns,sqs
+      DEFAULT_REGION: us-east-1
+    ports:
+      - '4566:4566'
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -s http://localhost:4566/_localstack/health | grep -q running']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  billing:
+    build: .
+    container_name: billing-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://billing:billing@postgres:5432/billing?schema=public
+      # Troque para awssqs quando os topicos/filas do LocalStack estiverem criados
+      MESSAGING_DRIVER: inmemory
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      BILLING_EVENTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:billing-events
+      BILLING_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/billing-commands
+      MP_DRIVER: fake
+      MP_ACCESS_TOKEN: YOUR_MP_ACCESS_TOKEN_HERE
+      MP_NOTIFICATION_URL: http://localhost:3001/webhooks/mercadopago
+    ports:
+      - '3001:3001'
+    # roda a migration antes de subir (idempotente)
+    command: sh -c "npx prisma migrate deploy && node dist/main.js"
+
+volumes:
+  billing-pgdata:
