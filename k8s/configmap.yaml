@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-config
+  namespace: oficina
+data:
+  PORT: '3001'
+  NODE_ENV: production
+  MESSAGING_DRIVER: awssqs
+  AWS_REGION: us-east-1
+  MP_DRIVER: real
+  BILLING_EVENTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:billing-events
+  BILLING_COMMANDS_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/000000000000/billing-commands
+  MP_NOTIFICATION_URL: https://oficina.example.com/billing/webhooks/mercadopago
