@@ -1,0 +1,67 @@
+{
+  "info": {
+    "name": "Oficina - Billing Service (Fase 4)",
+    "description": "Endpoints REST auxiliares do Billing Service. O fluxo do saga em si trafega por mensageria (SNS/SQS); estes endpoints servem consulta, webhook do Mercado Pago e simulação para demo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001" },
+    { "key": "serviceOrderId", "value": "so-100" },
+    { "key": "paymentId", "value": "" },
+    { "key": "mpPaymentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "GET quotes by serviceOrderId",
+      "request": { "method": "GET", "url": "{{baseUrl}}/quotes/{{serviceOrderId}}" }
+    },
+    {
+      "name": "GET payments by serviceOrderId",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const list = pm.response.json();",
+              "if (Array.isArray(list) && list.length) {",
+              "  pm.collectionVariables.set('paymentId', list[0].id);",
+              "  pm.collectionVariables.set('mpPaymentId', list[0].mpPaymentId || '');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/payments/{{serviceOrderId}}" }
+    },
+    {
+      "name": "Webhook Mercado Pago",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/webhooks/mercadopago",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"payment\",\n  \"data\": { \"id\": \"{{mpPaymentId}}\" }\n}"
+        }
+      }
+    },
+    {
+      "name": "Simular aprovacao (demo)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/payments/{{paymentId}}/simulate-approval"
+      }
+    },
+    {
+      "name": "Simular recusa (demo)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/payments/{{paymentId}}/simulate-failure"
+      }
+    }
+  ]
+}
